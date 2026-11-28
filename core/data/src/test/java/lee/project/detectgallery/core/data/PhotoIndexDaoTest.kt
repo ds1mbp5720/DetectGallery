@@ -1,30 +1,66 @@
 package lee.project.detectgallery.core.data
 
-import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import org.junit.Assert.assertEquals
+import kotlinx.coroutines.test.runTest
+import lee.project.detectgallery.core.data.db.AppDatabase
+import lee.project.detectgallery.core.data.db.FaceEntity
+import lee.project.detectgallery.core.data.db.PersonDao
+import lee.project.detectgallery.core.data.db.PersonEntity
+import lee.project.detectgallery.core.data.db.PhotoEntity
+import lee.project.detectgallery.core.data.db.PhotoIndexDao
+import lee.project.detectgallery.core.data.db.SceneEmbeddingEntity
+import lee.project.detectgallery.core.domain.logic.StateTag
+import org.junit.After
+import org.junit.Assert.assertArrayEquals
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
 
-@RunWith(AndroidJUnit4::class)
+@RunWith(RobolectricTestRunner::class)
 class PhotoIndexDaoTest {
     private lateinit var db: AppDatabase
     private lateinit var dao: PhotoIndexDao
     private lateinit var persons: PersonDao
 
-    @Before fun setUp() {
-        db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), AppDatabase::class.java).build()
+    @Before
+    fun setUp() {
+        db = Room.inMemoryDatabaseBuilder(
+            ApplicationProvider.getApplicationContext(),
+            AppDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
         dao = db.photoIndexDao()
         persons = db.personDao()
     }
 
-    @After fun tearDown() = db.close()
+    @After
+    fun tearDown() = db.close()
 
     private fun photo(id: Long, version: Int = V) =
-        PhotoEntity(id, dateTaken = id * 1000, generation = id, dHash = id, indexVersion = version, vectorVersion = version)
+        PhotoEntity(
+            id,
+            dateTaken = id * 1000,
+            generation = id,
+            dHash = id,
+            indexVersion = version,
+            vectorVersion = version
+        )
     private fun person(name: String? = null, center: FloatArray = floatArrayOf(1f, 0f)) =
         PersonEntity(name = name, center = center, centerVersion = V)
     private companion object { const val V = 1 }
     private fun face(mediaId: Long, personId: Long? = null) =
-        FaceEntity(mediaId = mediaId, left = 0f, top = 0f, right = .5f, bottom = .5f, vector = floatArrayOf(1f, 0f), personId = personId)
+        FaceEntity(
+            mediaId = mediaId,
+            left = 0f,
+            top = 0f,
+            right = .5f,
+            bottom = .5f,
+            vector = floatArrayOf(1f, 0f),
+            personId = personId
+        )
 
     // B3: FloatArray 를 쿼리 인자로 넘기면 Room 이 "?,?,…" 로 펼쳐 SQL 오류가 났다. 중심 갱신이 실제로 저장되는지 본다
     @Test fun 인물_중심을_갱신한다() = runTest {
@@ -133,17 +169,6 @@ class PhotoIndexDaoTest {
 
         assertEquals(listOf("엄마"), dao.personNames())                      // 이름 카드는 남는다
         assertEquals(listOf(aunt), persons.centers(V).map { it.personId })   // 후보는 새 인물뿐
-    }
-
-    // B3: FloatArray 를 쿼리 인자로 넘기면 Room 이 "?,?,…" 로 펼쳐 SQL 오류가 났다. 중심 갱신이 실제로 저장되는지 본다
-    @Test
-    fun 인물_중심을_갱신한다() = runTest {
-        val id = persons.insert(person("엄마"))
-        persons.updateCenters(mapOf(id to floatArrayOf(0f, 1f)), version = 2)
-
-        val row = persons.centers(2).single()
-        assertEquals(id, row.personId)
-        assertArrayEquals(floatArrayOf(0f, 1f), row.vector, 0f)
     }
 }
 // 같은 자리 얼굴의 인물·"얼굴 아님" 유지는 RoomPhotoIndexRepository 를 통해 시험한다 (save 두 번 → 값 유지 확인).

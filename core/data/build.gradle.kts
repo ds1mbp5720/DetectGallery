@@ -54,7 +54,10 @@ dependencies {
     implementation(libs.androidx.exifinterface)
     ksp(libs.hilt.compiler)
     ksp(libs.hilt.androidx.compiler)
+
     testImplementation(libs.junit)
+    testImplementation(libs.coroutines.test)
+    testImplementation(libs.robolectric)
 
     androidTestImplementation(libs.androidx.test.ext)
     androidTestImplementation(libs.androidx.test.core)
