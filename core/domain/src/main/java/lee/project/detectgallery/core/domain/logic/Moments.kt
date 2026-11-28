@@ -265,6 +265,7 @@ fun momentTitle(
  * 지명이 붙은 사진이 위치 있는 사진의 절반이 안 되면(해외·바다 위가 대부분) 지명으로 부르지 않는다 — 공항 몇 장이 제목이 되지 않게.
  * 위치 있는 사진의 10% 미만으로 스친 시·도는 빼고, 남은 시·도가 여럿이면 "가장 많은 곳 외 n곳",
  * 하나면 그 안 한 시·군·구가 80% 이상일 때 "시·도 시·군·구", 아니면 "시·도". 모두 10% 미만으로 고르게 흩어졌으면 "가장 많은 곳 외 n곳".
+ * 해외(C14)는 시·도 = 나라, 시·군·구 = 도시. 가장 많은 도시가 ""(도시 모름)이면 나라만.
  */
 private fun placeText(places: List<Place>, located: Int): String? {
     if (places.isEmpty() || places.size * 2 < located) return null
@@ -274,7 +275,7 @@ private fun placeText(places: List<Place>, located: Int): String? {
     val (sido, inSido) = main.first()
     if (main.size > 1) return "$sido 외 ${main.size - 1}곳"
     val (sgg, n) = inSido.groupingBy { it.sigungu }.eachCount().entries.maxBy { it.value }
-    return if (n * 5 >= inSido.size * 4) "$sido $sgg" else sido
+    return if (sgg.isNotEmpty() && n * 5 >= inSido.size * 4) "$sido $sgg" else sido
 }
 
 /** "2025.7.12", 같은 달이면 "2025.7.12–14", 달이 바뀌면 "2025.7.30–8.2", 해가 바뀌면 "2025.12.30–2026.1.2". */

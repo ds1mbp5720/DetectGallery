@@ -61,7 +61,7 @@ data class MomentPhoto(
     val estimated: Boolean = false
 )
 
-/** 시·도 + 시·군·구 (PlaceDirectory). */
+/** 시·도 + 시·군·구 (PlaceDirectory). 해외(C14)는 나라 + 도시, 도시를 모르면 sigungu = "" (제목은 나라만). */
 data class Place(val sido: String, val sigungu: String)
 
 /**

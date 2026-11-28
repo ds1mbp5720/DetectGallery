@@ -29,29 +29,62 @@ class LoadMomentsUseCase @Inject constructor(
     private val source: PhotoSource,
     private val places: PlaceDirectory,
 ) {
-    suspend operator fun invoke(zone: ZoneId = ZoneId.systemDefault()): MomentsResult = withContext(Dispatchers.Default) {
-        val photos = index.momentPhotos()
-        val scenes = index.sceneVectors().associateBy { it.mediaId }
-        val filled = fillLocations(photos) { a, b -> scenes[a]?.let { x -> scenes[b]?.let { y -> dot(x, y) } } }
-        val groups = groupMoments(filled, homeOf(filled))
-        val tags = index.labelsOf(MOMENT_LABELS.keys + StateTag.BLURRY + StateTag.DARK + StateTag.SMILING + StateTag.GROUP)
-        val hashes = index.dHashes()
-        // 좌표를 약 1km 로 반올림한 칸마다 한 번만 찾는다: 원본 좌표는 장마다 달라 그대로 키로 쓰면 1만 장 × 250곳을 다 비교한다
-        val placeOf = HashMap<Pair<Long, Long>, Place?>()
-        val moments = groups.map { g ->
-            ensureActive()
-            val ids = g.map { it.id }
-            val ps = g.mapNotNull { p ->
-                p.location?.let { loc ->
-                    val k = Math.round(loc.lat * 100) to Math.round(loc.lon * 100)
-                    if (k in placeOf) placeOf[k] else places.nearest(loc).also { placeOf[k] = it }
+    suspend operator fun invoke(zone: ZoneId = ZoneId.systemDefault()): MomentsResult =
+        withContext(Dispatchers.Default) {
+            val photos = index.momentPhotos()
+            val scenes = index.sceneVectors().associateBy { it.mediaId }
+            val filled = fillLocations(photos) { a, b ->
+                scenes[a]?.let { x ->
+                    scenes[b]?.let { y ->
+                        dot(
+                            x,
+                            y
+                        )
+                    }
                 }
             }
-            val located = g.count { it.location != null }
-            val (title, sub) = momentTitle(ps, located, ids.map { tags[it].orEmpty() }, g.first().takenAt, g.last().takenAt, ids.size, zone)
-            Moment(ids.first(), ids, pickHighlights(ids, tags, hashes), title, sub, g.first().takenAt, g.last().takenAt, g.count { it.estimated })
+            val groups = groupMoments(filled, homeOf(filled))
+            val tags =
+                index.labelsOf(MOMENT_LABELS.keys + StateTag.BLURRY + StateTag.DARK + StateTag.SMILING + StateTag.GROUP)
+            val hashes = index.dHashes()
+            // 좌표를 약 1km 로 반올림한 칸마다 한 번만 찾는다: 원본 좌표는 장마다 달라 그대로 키로 쓰면 1만 장 × 지명 표(국내 229 + 해외 수천 곳)를 다 비교한다/ 좌표를 약 1km 로 반올림한 칸마다 한 번만 찾는다: 원본 좌표는 장마다 달라 그대로 키로 쓰면 1만 장 × 지명 표(국내 229 + 해외 수천 곳)를 다 비교한다
+            val placeOf = HashMap<Pair<Long, Long>, Place?>()
+            val moments = groups.map { g ->
+                ensureActive()
+                val ids = g.map { it.id }
+                val ps = g.mapNotNull { p ->
+                    p.location?.let { loc ->
+                        val k = Math.round(loc.lat * 100) to Math.round(loc.lon * 100)
+                        if (k in placeOf) placeOf[k] else places.nearest(loc)
+                            .also { placeOf[k] = it }
+                    }
+                }
+                val located = g.count { it.location != null }
+                val (title, sub) = momentTitle(
+                    ps,
+                    located,
+                    ids.map { tags[it].orEmpty() },
+                    g.first().takenAt,
+                    g.last().takenAt,
+                    ids.size,
+                    zone
+                )
+                Moment(
+                    ids.first(),
+                    ids,
+                    pickHighlights(ids, tags, hashes),
+                    title,
+                    sub,
+                    g.first().takenAt,
+                    g.last().takenAt,
+                    g.count { it.estimated })
+            }
+            MomentsResult(
+                moments,
+                located = photos.count { it.location != null },
+                total = photos.size,
+                locationAllowed = source.canReadLocation()
+            )
         }
-        MomentsResult(moments, located = photos.count { it.location != null }, total = photos.size, locationAllowed = source.canReadLocation())
-    }
 }
 // ponytail: 목록·상세가 각각 계산한다(1초 안팎 두 번). 느리면 색인 실행 끝에 결과를 캐시.
