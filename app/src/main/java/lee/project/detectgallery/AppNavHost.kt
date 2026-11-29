@@ -57,6 +57,9 @@ import lee.project.detectgallery.album.AlbumSheet
 import lee.project.detectgallery.feature.moment.MomentDetailScreen
 import lee.project.detectgallery.feature.moment.MomentsScreen
 import lee.project.detectgallery.feature.search.clean.CleanupScreen
+import androidx.compose.ui.Alignment
+import lee.project.detectgallery.info.AboutScreen
+import lee.project.detectgallery.info.LicensesScreen
 
 private enum class Tab(val route: String, val label: String, val icon: ImageVector) {
     LIVE("live", "카메라", Icons.Outlined.PhotoCamera),
@@ -111,6 +114,7 @@ fun AppNavHost(
         )
     }
     var accessMenu by remember { mutableStateOf(false) }   // 사진 범위 메뉴 열림
+    var moreMenu by remember { mutableStateOf(false) }     // ⋮ 메뉴 열림 (C13)
     var albumSheet by rememberSaveable { mutableStateOf(false) }   // 분석할 앨범 고르기 시트 (회전해도 열린 채)
     val albumVm: AlbumPickerViewModel =
         hiltViewModel()   // Activity 범위: 시트를 닫아도 저장이 끝까지, 회전해도 고르던 내용 유지
@@ -130,7 +134,14 @@ fun AppNavHost(
                 items = Tab.entries.map { BottomItem(it.route, it.label, it.icon) },
                 selectedKey = tabOf(current?.destination?.route)?.route,
                 onSelect = { route ->
-                    if (tabOf(current?.destination?.route)?.route == route) {
+                    // C13: 앱 정보(탭 밖)에서 탭을 누르면 앱 정보부터 닫는다. 두면 연 탭의 상태로 함께 저장(saveState)됐다가
+                    // 그 탭을 누를 때마다 다시 뜬다. 판정은 방금 바뀐 스택을 봐야 해 current(State) 대신 currentBackStackEntry 로
+                    if (nav.currentBackStackEntry?.destination?.route?.startsWith("about") == true) {
+                        nav.popBackStack("about", inclusive = true)
+                        // 앱 정보를 연 탭을 눌렀으면 앱 정보만 닫고 보던 화면(인물 상세 등)에서 멈춘다 — 그 탭 첫 화면으로 가지 않게
+                        if (tabOf(nav.currentBackStackEntry?.destination?.route)?.route == route) return@CompactBottomBar
+                    }
+                    if (tabOf(nav.currentBackStackEntry?.destination?.route)?.route == route) {
                         // 지금 탭을 다시 누르면 그 탭 첫 화면으로 (인물 상세 → 인물 목록). navigate 는 저장된 상세를 그대로 복원한다
                         nav.popBackStack(route, inclusive = false)
                     } else {
@@ -160,6 +171,7 @@ fun AppNavHost(
                     partial = access == GalleryAccess.PARTIAL,
                     albumFiltered = albumFiltered,
                     onScopeClick = { accessMenu = true },
+                    onMoreClick = { moreMenu = true }
                 )
                 AccessMenu(
                     expanded = accessMenu,
@@ -171,6 +183,28 @@ fun AppNavHost(
                     onPickMore = requestMore,
                     onAllowAll = { openAppSettings(context) },
                 )
+                // ⋮ 메뉴는 현황 줄 오른쪽 아래에 붙인다. 크기 없는 Box 가 메뉴의 기준점이다
+                Box(
+                    Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(end = 8.dp)
+                ) {
+                    MoreMenu(
+                        expanded = moreMenu,
+                        onDismiss = { moreMenu = false },
+                        onPickAlbums = {
+                            albumVm.onIntent(AlbumPickerIntent.Load()); albumSheet = true
+                        },
+                        // 앱 정보·라이선스 위에서 다시 눌러도 앱 정보는 하나만 (launchSingleTop 은 맨 위만 본다)
+                        onAbout = {
+                            nav.navigate("about") {
+                                popUpTo("about") {
+                                    inclusive = true
+                                }; launchSingleTop = true
+                            }
+                        },
+                    )
+                }
             }
             if (albumSheet) AlbumSheet(albumVm, onDismiss = { albumSheet = false })
             NavHost(nav, startDestination = Tab.SEARCH.route) {
@@ -194,12 +228,28 @@ fun AppNavHost(
                     arguments = listOf(navArgument("personId") { type = NavType.LongType }),
                 ) { entry -> PersonDetailScreen(onBack = { if (nav.isTop(entry)) nav.popBackStack() }) }
                 composable(Tab.MOMENTS.route) { entry ->
-                                        MomentsScreen(onOpen = { key -> if (nav.isTop(entry)) nav.navigate("moments/$key") })
-                                    }
-                                composable(
-                                        "moments/{key}",
-                                        arguments = listOf(navArgument("key") { type = NavType.LongType }),
-                                   ) { entry -> MomentDetailScreen(onBack = { if (nav.isTop(entry)) nav.popBackStack() }) }
+                    MomentsScreen(onOpen = { key -> if (nav.isTop(entry)) nav.navigate("moments/$key") })
+                }
+                composable(
+                    "moments/{key}",
+                    arguments = listOf(navArgument("key") { type = NavType.LongType }),
+                ) { entry -> MomentDetailScreen(onBack = { if (nav.isTop(entry)) nav.popBackStack() }) }
+                // 앱 정보 (C13). 어느 탭에도 속하지 않아 하단 탭은 아무것도 고르지 않은 채로 보인다.
+                // 연 탭의 스택 위에 쌓인다. 하단 탭을 누르면 먼저 닫힌다(onSelect) — 다른 탭에 갔다 와도 남지 않는다
+                composable("about") { entry ->
+                    AboutScreen(
+                        onBack = { if (nav.isTop(entry)) nav.popBackStack() },
+                        onOpenLicenses = { if (nav.isTop(entry)) nav.navigate("about/licenses") },
+                    )
+                }
+                composable("about/licenses") { entry ->
+                    LicensesScreen(onBack = {
+                        if (nav.isTop(
+                                entry
+                            )
+                        ) nav.popBackStack()
+                    })
+                }
             }
         }
     }
@@ -246,6 +296,20 @@ private fun AccessMenu(
             AccessMenuItem("사진 더 고르기", "분석할 사진을 더 골라요") { onDismiss(); onPickMore() }
             AccessMenuItem("전체 사진 허용", "앱 정보의 권한에서 사진 및 동영상을 모두 허용으로") { onDismiss(); onAllowAll() }
         }
+    }
+}
+
+/** ⋮ 메뉴 (C13). 앨범 고르기도 여기 둔다 — 현황 카드("범위 ›")를 누를 수 있다는 걸 몰라도 찾게. */
+@Composable
+private fun MoreMenu(
+    expanded: Boolean,
+    onDismiss: () -> Unit,
+    onPickAlbums: () -> Unit,
+    onAbout: () -> Unit
+) {
+    DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
+        AccessMenuItem("분석할 앨범 고르기", "고른 앨범의 사진만 분석·검색해요") { onDismiss(); onPickAlbums() }
+        AccessMenuItem("앱 정보·라이선스", "개인정보·권한·AI 모델·오픈소스") { onDismiss(); onAbout() }
     }
 }
 

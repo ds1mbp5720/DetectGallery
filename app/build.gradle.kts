@@ -4,6 +4,7 @@ plugins {
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ksp)
     alias(libs.plugins.hilt)
+    alias(libs.plugins.aboutlibraries)
 }
 
 android {
@@ -63,5 +64,5 @@ dependencies {
     implementation(libs.hilt.navigation.compose)       // AppNavHost 의 hiltViewModel()
     implementation(libs.lifecycle.viewmodel.compose)
     implementation(libs.coil.compose)
-
+    implementation(libs.aboutlibraries.compose)
 }

@@ -2,8 +2,17 @@ package lee.project.detectgallery.core.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -55,10 +64,9 @@ internal fun statusText(
 private fun fmt(n: Int): String = NumberFormat.getIntegerInstance(Locale.KOREA).format(n)
 
 /**
- * 모든 탭 위에 항상 보이는 현황 줄. 카드 48dp + 위아래 2dp = 52dp 고정 (부분 접근이어도 같다).
- * 진행 막대는 카드 아래 가장자리에 3dp 로 붙여 줄을 늘리지 않는다.
- * 카드 전체가 버튼이 되어 사진 범위 메뉴(분석할 앨범 고르기, 부분 접근이면 더 고르기·전체 허용)를 연다
- * (따로 버튼을 두면 최소 터치 영역 48dp 때문에 줄이 커진다).
+ * 모든 탭 위에 항상 보이는 현황 줄: 현황 카드 + 오른쪽 ⋮(더보기 메뉴, C13). 카드 48dp + 위아래 2dp = 52dp 고정.
+ * ⋮ 은 카드 밖의 따로 된 버튼이다 — 카드 안에 두면 카드(버튼)가 TalkBack 에서 ⋮ 를 함께 읽어 버린다.
+ * IconButton 의 터치 영역 48dp 가 카드 높이와 같아 줄이 커지지 않는다.
  */
 @Composable
 fun LensStatusBar(
@@ -68,14 +76,53 @@ fun LensStatusBar(
     partial: Boolean,
     albumFiltered: Boolean,
     onScopeClick: () -> Unit,
+    onMoreClick: () -> Unit,
     modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier
+            .fillMaxWidth()
+            .padding(start = 16.dp, end = 4.dp, top = 2.dp, bottom = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        StatusCard(
+            galleryCount,
+            analyzedCount,
+            indexing,
+            partial,
+            albumFiltered,
+            onScopeClick,
+            Modifier.weight(1f)
+        )
+        IconButton(onClick = onMoreClick) {
+            Icon(
+                Icons.Default.MoreVert,
+                contentDescription = "더보기"
+            )
+        }
+    }
+}
+
+/**
+ * 현황 카드. 높이 48dp 고정 (부분 접근이어도 같다).
+ * 진행 막대는 카드 아래 가장자리에 3dp 로 붙여 줄을 늘리지 않는다.
+ * 카드 전체가 버튼이 되어 사진 범위 메뉴(분석할 앨범 고르기, 부분 접근이면 더 고르기·전체 허용)를 연다
+ * (따로 버튼을 두면 최소 터치 영역 48dp 때문에 줄이 커진다).
+ */
+@Composable
+private fun StatusCard(
+    galleryCount: Int?,
+    analyzedCount: Int,
+    indexing: Boolean,
+    partial: Boolean,
+    albumFiltered: Boolean,
+    onScopeClick: () -> Unit,
+    modifier: Modifier
 ) {
     val t = statusText(galleryCount, analyzedCount, indexing, partial, albumFiltered)
     val colors = MaterialTheme.colorScheme
     Box(
         modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 2.dp)
             .height(48.dp)
             .clip(MaterialTheme.shapes.medium)
             .background(colors.surfaceVariant)
