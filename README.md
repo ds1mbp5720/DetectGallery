@@ -176,5 +176,4 @@ tasks.named("preBuild") { dependsOn(downloadModels) }
 
 | 문서 | 내용 |
 | --- | --- |
-| `GalleryLens_설계서.html` | 설계와 전체 코드의 기준(종합본). 결정 이유·테스트·실기기 확인·알려진 한계 |
 | [`visual-explainer/index.html`](visual-explainer/index.html) | 위 설계서의 코드로 만든 대화형 코드 지도 |
