@@ -178,7 +178,3 @@ tasks.named("preBuild") { dependsOn(downloadModels) }
 | --- | --- |
 | `GalleryLens_설계서.html` | 설계와 전체 코드의 기준(종합본). 결정 이유·테스트·실기기 확인·알려진 한계 |
 | [`visual-explainer/index.html`](visual-explainer/index.html) | 위 설계서의 코드로 만든 대화형 코드 지도 |
-| `작업서/` | 이전 코드에서 설계서까지 옮기는 단계별 작업서(오류·기능 개선, 셀카 모드, 검색 UX, 공유·정리, 종료 확인) |
-| `GalleryLens_추억_설계서.html` | 추억(C12) 설계와 이전 코드에서 옮기는 diff, 리뷰 반영 기록(본 설계서에 합침) |
-| `GalleryLens_해외지명_설계서.html` | 추억의 해외 지명(C14) — 해외 도시 표, 지명 찾기 순서, 리뷰 반영 기록(본 설계서에 합침) |
-| `GalleryLens_앱정보_설계서.html` | 앱 정보·라이선스(C13) — ⋮ 메뉴, 고지 문구와 근거, AboutLibraries, 리뷰 반영 기록(본 설계서에 합침) |
